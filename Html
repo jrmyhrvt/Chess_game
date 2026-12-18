@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Schachplattform</title>
-<!-- Regellogik: chess.js (fester Versionsstand über jsDelivr) -->
-<script src="https://cdn.jsdelivr.net/npm/chess.js@0.13.4/chess.js"></script>
+<!-- Regellogik: chess.js (Browser-kompatible Version über cdnjs) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#262421;--panel:#302e2b;--line:#43403c;--text:#e6e4e0;--muted:#9c9891;
@@ -352,7 +352,7 @@ function step(d){
 
 function showHints(){
   if (g.game_over() || reviewIdx !== null) return;
-  const list = rootScores(3).slice(0, 3);
+  const list = rootScores(2).slice(0, 3);
   $('hintOut').innerHTML = list.map((x, i) => (i + 1) + '. <b>' + x.m.san + '</b> ' + fmtEval(x.v)).join('<br>') +
     '<div class="note">Schätzung der internen Suche, keine offizielle Bewertung.</div>';
 }
