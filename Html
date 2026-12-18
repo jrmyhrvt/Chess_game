@@ -2,388 +2,647 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Schach mit Bots und Analyse</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schachplattform</title>
+<!-- Regellogik: chess.js (fester Versionsstand über jsDelivr) -->
+<script src="https://cdn.jsdelivr.net/npm/chess.js@0.13.4/chess.js"></script>
 <style>
-body{font-family:system-ui,sans-serif;background:#1e1e24;color:#eee;margin:0;display:flex;flex-wrap:wrap;gap:20px;padding:20px;justify-content:center}
-#wrap{display:flex;gap:10px}
-#evalbar{width:24px;height:560px;background:#333;position:relative;border-radius:4px;overflow:hidden}
-#evalfill{position:absolute;bottom:0;width:100%;background:#eee;transition:height .3s}
-#board{display:grid;grid-template-columns:repeat(8,70px);grid-template-rows:repeat(8,70px);border:2px solid #555}
-.sq{width:70px;height:70px;display:flex;align-items:center;justify-content:center;font-size:52px;cursor:pointer;user-select:none;position:relative}
-.light{background:#f0d9b5}.dark{background:#b58863}
-.sel{box-shadow:inset 0 0 0 4px #f6f669}
-.last{background:#cdd26a!important}
-.check{background:#e74c3c!important}
-.dot{position:absolute;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.25)}
-.w{color:#fff;text-shadow:0 0 2px #000}
-.b{color:#000}
-#status{margin-top:8px;font-size:16px;min-height:22px}
-.panel{width:320px;display:flex;flex-direction:column;gap:8px}
-button,select{padding:6px;font-size:14px}
-#log{background:#2a2a32;height:200px;overflow:auto;padding:8px;font-family:monospace;font-size:13px;white-space:pre-line}
-#analysis{background:#2a2a32;padding:8px;font-size:14px;min-height:70px}
+*{box-sizing:border-box}
+:root{--bg:#262421;--panel:#302e2b;--line:#43403c;--text:#e6e4e0;--muted:#9c9891;
+  --lite:#ebecd0;--dark:#739552;--accent:#86a666}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;
+  padding:14px 24px;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;font-weight:600}
+header span{color:var(--muted);font-size:12px}
+#banner{display:none;background:#5a2d2d;color:#fff;padding:10px 24px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;padding:20px;max-width:1140px;margin:0 auto}
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.boardRow{display:flex;gap:10px;width:min(78vh,100%,600px)}
+#evalbar{width:16px;flex:none;background:#1b1a18;position:relative;border:1px solid var(--line)}
+#evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#e6e4e0;transition:height .25s linear}
+#board{flex:1;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:1px solid var(--line);min-width:0}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  font-size:clamp(22px,6vw,50px);user-select:none;line-height:1}
+.sq.light{background:var(--lite)}
+.sq.dark{background:var(--dark)}
+.ov{position:absolute;inset:0;pointer-events:none}
+.ov.last{background:rgba(205,210,106,.55)}
+.ov.sel{background:rgba(20,85,30,.5)}
+.ov.chk{background:radial-gradient(circle,rgba(220,50,40,.9) 0%,rgba(220,50,40,0) 70%)}
+.dot{position:absolute;width:28%;height:28%;left:36%;top:36%;border-radius:50%;background:rgba(0,0,0,.22);pointer-events:none}
+.ring{position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(0,0,0,.2);pointer-events:none}
+.pc{position:relative;z-index:1}
+.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 1px #000}
+.pc.b{color:#111}
+.coord{position:absolute;font-size:10px;font-weight:600;z-index:2;pointer-events:none}
+.coord.l{left:3px;top:2px}
+.coord.b{right:3px;bottom:1px}
+#status{min-height:22px;font-size:15px}
+#evalText{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.card{background:var(--panel);border:1px solid var(--line);padding:14px;margin-bottom:14px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:600}
+label{display:block;margin-bottom:8px;color:var(--muted);font-size:12px}
+select,input,textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);padding:7px;font:inherit;margin-top:4px}
+textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical;min-height:70px}
+button{background:#3a3733;color:var(--text);border:1px solid var(--line);padding:8px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#1d1c1a;border-color:var(--accent);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.btns.left{justify-content:flex-start}
+table{width:100%;border-collapse:collapse}
+td{padding:4px 2px;border-bottom:1px solid var(--line)}
+td+td{text-align:right;font-variant-numeric:tabular-nums}
+#moves{height:210px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.mrow{display:grid;grid-template-columns:36px 1fr 1fr;padding:3px 4px;align-items:center}
+.mv{cursor:pointer;padding:2px 4px}
+.mv:hover{background:#3a3733}
+.mv.cur{background:#42503a}
+#chart{width:100%;height:120px;display:block;margin-top:8px}
+.note{color:var(--muted);font-size:12px;margin-top:6px}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+#overlay.show{display:flex}
+#promo{background:var(--panel);border:1px solid var(--line);padding:16px;display:flex;gap:8px}
+#promo button{font-size:34px;width:64px;line-height:1.1}
+#toast{font-size:12px;color:var(--accent);min-height:16px;margin-top:6px}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px;gap:16px}}
 </style>
 </head>
 <body>
-<div id="wrap">
-  <div id="evalbar"><div id="evalfill"></div></div>
-  <div>
-    <div id="board"></div>
+<header>
+  <h1>Schachplattform</h1>
+  <span>Engine-Werte sind interne Schätzungen, keine offiziellen Bewertungen</span>
+</header>
+<div id="banner"></div>
+
+<main>
+  <section class="stage">
+    <div class="boardRow">
+      <div id="evalbar"><div id="evalfill"></div></div>
+      <div id="board"></div>
+    </div>
+    <div id="evalText"></div>
     <div id="status"></div>
-  </div>
-</div>
-<div class="panel">
-  <label>Du spielst: <select id="color"><option value="w">Weiß</option><option value="b">Schwarz</option></select></label>
-  <label>Bot-Stufe:
-    <select id="level">
-      <option value="1">1 - Anfänger</option>
-      <option value="2">2 - Leicht</option>
-      <option value="3">3 - Mittel</option>
-      <option value="4" selected>4 - Schwer</option>
-      <option value="5">5 - Experte (etwas langsamer)</option>
-    </select>
-  </label>
-  <div>
-    <button id="new">Neue Partie</button>
-    <button id="undo">Zurück</button>
-    <button id="ana">Analysieren</button>
-  </div>
-  <div id="analysis">Klicke auf "Analysieren" für die beste Fortsetzung.</div>
-  <div id="log"></div>
-</div>
+    <div class="btns">
+      <button id="undo">Zug zurücknehmen</button>
+      <button id="prev">Stellung zurück</button>
+      <button id="next">Stellung vor</button>
+      <button id="live">Aktuelle Stellung</button>
+      <button id="flip">Brett drehen</button>
+      <button id="hint">Beste Züge zeigen</button>
+      <button id="new" class="primary">Neue Partie</button>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Partie</h2>
+      <label>Modus
+        <select id="mode">
+          <option value="bot">Gegen Computer</option>
+          <option value="local">Lokal (zwei Spieler)</option>
+          <option value="analyse">Analysemodus (ohne Zugbewertung)</option>
+        </select>
+      </label>
+      <label>Du spielst
+        <select id="color"><option value="w">Weiß</option><option value="b">Schwarz</option></select>
+      </label>
+      <label>Schwierigkeit
+        <select id="level">
+          <option value="1">1 - Anfänger</option>
+          <option value="2">2 - Leicht</option>
+          <option value="3">3 - Mittel</option>
+          <option value="4" selected>4 - Schwer</option>
+          <option value="5">5 - Experte</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Analyse des Zuges</h2>
+      <div id="analysisOut">Nach jedem bewerteten Zug erscheint hier die Einschätzung.</div>
+    </div>
+
+    <div class="card">
+      <h2>Live-Statistik</h2>
+      <table id="stats"></table>
+      <canvas id="chart"></canvas>
+    </div>
+
+    <div class="card" id="summary" style="display:none">
+      <h2>Auswertung nach der Partie</h2>
+      <div id="summaryBody"></div>
+    </div>
+
+    <div class="card">
+      <h2>Zugprotokoll</h2>
+      <div id="moves"></div>
+    </div>
+
+    <div class="card">
+      <h2>Beste Züge</h2>
+      <div id="hintOut">Auf "Beste Züge zeigen" klicken, um die Top-3-Züge der Engine zu sehen.</div>
+    </div>
+
+    <div class="card">
+      <h2>Stellung exportieren</h2>
+      <label>FEN</label>
+      <input id="fenOut" readonly>
+      <div class="btns" style="margin:6px 0 12px"><button id="copyFen">FEN kopieren</button></div>
+      <label>PGN</label>
+      <textarea id="pgnOut" readonly></textarea>
+      <div class="btns" style="margin-top:6px"><button id="copyPgn">PGN kopieren</button></div>
+      <div id="toast"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="overlay"><div id="promo"></div></div>
 
 <script>
-// ---------- Grundlagen ----------
-// Brett: Array mit 64 Feldern, Index 0 = a8, Index 63 = h1. Figur z.B. 'wP', 'bK', leer = ''.
+/* ==================== Konstanten ==================== */
+const $ = id => document.getElementById(id);
 const FILES = 'abcdefgh';
-const sqName = sq => FILES[sq & 7] + (8 - (sq >> 3));
-const inB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-const DIRS = {N:[-1,0],S:[1,0],E:[0,1],W:[0,-1],NE:[-1,1],NW:[-1,-1],SE:[1,1],SW:[1,-1]};
-const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-const KG = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-const VAL = {P:100,N:320,B:330,R:500,Q:900,K:0};
-const PST = {
- P:[0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0],
- N:[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
- B:[-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
- R:[0,0,0,0,0,0,0,0,5,10,10,10,10,10,10,5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0],
- Q:[-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20],
- K:[-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-30,-40,-40,-50,-50,-40,-40,-30,-20,-30,-30,-40,-40,-30,-30,-20,-10,-20,-20,-20,-20,-20,-20,-10,20,20,0,0,0,0,20,20,20,30,10,0,0,10,30,20]
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const PIECE = {k:'\u265A', q:'\u265B', r:'\u265C', b:'\u265D', n:'\u265E', p:'\u265F'};
+const VAL = {p:100, n:320, b:330, r:500, q:900, k:0};
+const MATE = 100000;
+const CATS = ['brilliant','great','best','excellent','good','inaccuracy','mistake','blunder'];
+const CAT_NAME = {brilliant:'Brilliant (!!)', great:'Great (!)', best:'Best', excellent:'Excellent',
+  good:'Good', inaccuracy:'Inaccuracy (?)', mistake:'Mistake (??)', blunder:'Blunder (???)'};
+const CAT_SYM = {brilliant:'!!', great:'!', best:'', excellent:'', good:'', inaccuracy:'?', mistake:'??', blunder:'???'};
+// Suchtiefe und Zufallsrauschen (Centipawn) je Stufe
+const LEVELS = {
+  1:{depth:1, noise:250}, 2:{depth:1, noise:90}, 3:{depth:2, noise:40},
+  4:{depth:2, noise:0},   5:{depth:3, noise:0}
 };
+const HINT_TEXT = 'Auf "Beste Züge zeigen" klicken, um die Top-3-Züge der Engine zu sehen.';
 
-function initBoard(){
-  const b = Array(64).fill('');
-  const back = 'RNBQKBNR';
-  for (let c = 0; c < 8; c++) {
-    b[c] = 'b' + back[c]; b[8 + c] = 'bP';
-    b[48 + c] = 'wP'; b[56 + c] = 'w' + back[c];
-  }
-  return b;
-}
-function newState(){
-  return {b: initBoard(), turn:'w', cr:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, last:null};
-}
+/* ==================== Zustand ==================== */
+let g = null;            // chess.js-Instanz
+let recs = [];           // je Zug: san, side, from, to, fen, ev, an, cap
+let mode = 'bot', level = '4', humanColor = 'w', flip = false;
+let sel = null;          // ausgewähltes Feld
+let busy = false;        // Computer denkt nach
+let reviewIdx = null;    // Index in der Nachbetrachtung, sonst null
+let botTimer = null;
 
-// Ist Feld sq von Seite 'by' angegriffen?
-function attacked(b, sq, by){
-  const r = sq >> 3, c = sq & 7, p = by;
-  const pr = by === 'w' ? r + 1 : r - 1;
-  for (const dc of [-1, 1]) if (inB(pr, c + dc) && b[pr*8 + c + dc] === p + 'P') return true;
-  for (const [dr,dc] of KN) { const rr=r+dr, cc=c+dc; if (inB(rr,cc) && b[rr*8+cc] === p+'N') return true; }
-  for (const [dr,dc] of KG) { const rr=r+dr, cc=c+dc; if (inB(rr,cc) && b[rr*8+cc] === p+'K') return true; }
-  for (const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-    let rr=r+dr, cc=c+dc;
-    while (inB(rr,cc)) { const x=b[rr*8+cc]; if (x){ if (x===p+'R'||x===p+'Q') return true; break; } rr+=dr; cc+=dc; }
-  }
-  for (const [dr,dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
-    let rr=r+dr, cc=c+dc;
-    while (inB(rr,cc)) { const x=b[rr*8+cc]; if (x){ if (x===p+'B'||x===p+'Q') return true; break; } rr+=dr; cc+=dc; }
-  }
-  return false;
-}
-function kingSq(b, side){ return b.indexOf(side + 'K'); }
-function inCheck(b, side){
-  const k = kingSq(b, side);
-  return k < 0 ? false : attacked(b, k, side === 'w' ? 'b' : 'w');
-}
+/* ==================== Bewertung ==================== */
+const clamp = v => Math.max(-3000, Math.min(3000, v));
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+const accFromCpl = c => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * c) - 3.1669));
+const fmtPawns = v => (v > 0 ? '+' : '') + (v / 100).toFixed(2);
 
-// Pseudo-legale Züge (ohne Schach-Prüfung)
-function pseudo(st, side){
-  const b = st.b, out = [], opp = side === 'w' ? 'b' : 'w';
-  for (let sq = 0; sq < 64; sq++) {
-    const p = b[sq];
-    if (!p || p[0] !== side) continue;
-    const t = p[1], r = sq >> 3, c = sq & 7;
-    const add = (to, extra) => out.push(Object.assign({from:sq, to}, extra || {}));
-    if (t === 'P') {
-      const d = side === 'w' ? -1 : 1, start = side === 'w' ? 6 : 1, pr = r + d;
-      if (inB(pr, c) && !b[pr*8+c]) {
-        if (pr === 0 || pr === 7) { for (const q of 'QRBN') add(pr*8+c, {promo:q}); }
-        else {
-          add(pr*8+c);
-          if (r === start && !b[(r+2*d)*8+c]) add((r+2*d)*8+c, {dbl:1});
-        }
-      }
-      for (const dc of [-1, 1]) {
-        const cc = c + dc; if (!inB(pr, cc)) continue;
-        const to = pr*8 + cc, x = b[to];
-        if (x && x[0] === opp) {
-          if (pr === 0 || pr === 7) { for (const q of 'QRBN') add(to, {promo:q}); }
-          else add(to);
-        } else if (to === st.ep) add(to, {ep:1});
-      }
-    } else if (t === 'N') {
-      for (const [dr,dc] of KN) { const rr=r+dr, cc=c+dc; if (!inB(rr,cc)) continue; const x=b[rr*8+cc]; if (!x || x[0]===opp) add(rr*8+cc); }
-    } else if (t === 'K') {
-      for (const [dr,dc] of KG) { const rr=r+dr, cc=c+dc; if (!inB(rr,cc)) continue; const x=b[rr*8+cc]; if (!x || x[0]===opp) add(rr*8+cc); }
-      const row = side === 'w' ? 7 : 0, cr = st.cr;
-      if (sq === row*8+4 && !attacked(b, sq, opp)) {
-        if (cr[side+'K'] && !b[row*8+5] && !b[row*8+6] && b[row*8+7] === side+'R' &&
-            !attacked(b, row*8+5, opp) && !attacked(b, row*8+6, opp)) add(row*8+6, {castle:'K'});
-        if (cr[side+'Q'] && !b[row*8+1] && !b[row*8+2] && !b[row*8+3] && b[row*8] === side+'R' &&
-            !attacked(b, row*8+3, opp) && !attacked(b, row*8+2, opp)) add(row*8+2, {castle:'Q'});
-      }
-    } else {
-      const dirs = t === 'R' ? ['N','S','E','W'] : t === 'B' ? ['NE','NW','SE','SW'] : ['N','S','E','W','NE','NW','SE','SW'];
-      for (const k of dirs) {
-        const [dr,dc] = DIRS[k];
-        let rr=r+dr, cc=c+dc;
-        while (inB(rr,cc)) {
-          const x = b[rr*8+cc];
-          if (!x) add(rr*8+cc);
-          else { if (x[0]===opp) add(rr*8+cc); break; }
-          rr+=dr; cc+=dc;
-        }
-      }
-    }
-  }
-  return out;
-}
-
-function revoke(cr, sq){
-  if (sq === 0) cr.bQ = false;
-  if (sq === 7) cr.bK = false;
-  if (sq === 56) cr.wQ = false;
-  if (sq === 63) cr.wK = false;
-}
-// Zug anwenden, gibt neuen Zustand zurück
-function applyMove(st, m){
-  const b = st.b.slice(), side = st.turn, p = b[m.from], t = p[1];
-  const cr = Object.assign({}, st.cr);
-  b[m.to] = m.promo ? side + m.promo : p;
-  b[m.from] = '';
-  if (m.ep) b[m.to + (side === 'w' ? 8 : -8)] = '';
-  if (m.castle) {
-    const row = side === 'w' ? 7 : 0;
-    if (m.castle === 'K') { b[row*8+5] = b[row*8+7]; b[row*8+7] = ''; }
-    else { b[row*8+3] = b[row*8]; b[row*8] = ''; }
-  }
-  if (t === 'K') { cr[side+'K'] = false; cr[side+'Q'] = false; }
-  revoke(cr, m.from); revoke(cr, m.to);
-  return {b, turn: side === 'w' ? 'b' : 'w', cr, ep: m.dbl ? (m.from + m.to) / 2 : -1, last: m};
-}
-function legal(st){
-  return pseudo(st, st.turn).filter(m => !inCheck(applyMove(st, m).b, st.turn));
-}
-
-// ---------- Bewertung und Suche ----------
-function evalBoard(b){
+// Statische Bewertung in Centipawn, aus Sicht Weiß
+function evalPos(game){
   let s = 0;
-  for (let sq = 0; sq < 64; sq++) {
-    const p = b[sq]; if (!p) continue;
-    const t = p[1], idx = p[0] === 'w' ? sq : (sq ^ 56);
-    s += (p[0] === 'w' ? 1 : -1) * (VAL[t] + PST[t][idx]);
+  const bd = game.board();
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const p = bd[i][j]; if (!p) continue;
+    const rank = 8 - i, file = j;
+    const centre = (3.5 - Math.max(Math.abs(file - 3.5), Math.abs(rank - 4.5))) * 4;
+    const home = p.color === 'w' ? rank === 1 : rank === 8;
+    let v = VAL[p.type];
+    if (p.type === 'p') {
+      const adv = p.color === 'w' ? rank - 2 : 7 - rank;     // Vorrücken
+      v += centre + adv * 4;
+    } else if (p.type === 'n' || p.type === 'b') {
+      v += centre * 1.5 + (home ? -8 : 8);                   // Entwicklung und Zentrum
+    } else if (p.type === 'k') {
+      if (home && (file === 6 || file === 2)) v += 25;       // Königssicherheit
+    }
+    s += p.color === 'w' ? v : -v;
   }
-  return s; // in Centipawn, aus Sicht Weiß
+  return s;
 }
-function order(st, ms){
-  return ms.map(m => ({m, s: (st.b[m.to] ? VAL[st.b[m.to][1]]*10 - VAL[st.b[m.from][1]]/10 : 0) + (m.promo ? 800 : 0) + (m.castle ? 50 : 0)}))
-           .sort((a,b) => b.s - a.s).map(x => x.m);
-}
-function negamax(st, depth, alpha, beta){
-  const ms = legal(st);
-  if (!ms.length) return inCheck(st.b, st.turn) ? -100000 - depth : 0;
-  if (depth === 0) { const e = evalBoard(st.b); return st.turn === 'w' ? e : -e; }
+
+function sortKey(m){ return m.captured ? VAL[m.captured] * 10 - VAL[m.piece] : 0; }
+
+// Negamax mit Alpha-Beta. Rückgabe aus Sicht der Seite am Zug.
+function search(depth, alpha, beta, ply){
+  if (depth === 0) return (g.turn() === 'w' ? 1 : -1) * evalPos(g);
+  const ms = g.moves({verbose:true});
+  if (!ms.length) return g.in_check() ? -(MATE - ply) : 0;
+  ms.sort((a, b) => sortKey(b) - sortKey(a));
   let best = -Infinity;
-  for (const m of order(st, ms)) {
-    const v = -negamax(applyMove(st, m), depth - 1, -beta, -alpha);
+  for (const m of ms) {
+    g.move({from:m.from, to:m.to, promotion:m.promotion});
+    const v = -search(depth - 1, -beta, -alpha, ply + 1);
+    g.undo();
     if (v > best) best = v;
     if (v > alpha) alpha = v;
     if (alpha >= beta) break;
   }
   return best;
 }
-// Wurzel-Suche: liefert besten Zug und Top-3 (Sicht: Seite am Zug)
-function bestMove(st, depth, noise){
-  const ms = order(st, legal(st));
-  const scored = [];
+
+// Alle legalen Züge der Seite am Zug mit Wert, absteigend sortiert
+function rootScores(depth){
+  const ms = g.moves({verbose:true}).sort((a, b) => sortKey(b) - sortKey(a));
+  const out = [];
   for (const m of ms) {
-    const v = -negamax(applyMove(st, m), depth - 1, -Infinity, Infinity);
-    scored.push({m, v, n: v + (noise ? (Math.random() - 0.5) * 2 * noise : 0)});
+    g.move({from:m.from, to:m.to, promotion:m.promotion});
+    const v = -search(depth - 1, -Infinity, Infinity, 1);
+    g.undo();
+    out.push({m, v: clamp(v)});
   }
-  scored.sort((a,b) => b.n - a.n);
-  return {move: scored[0].m, value: scored[0].v, top: scored.slice(0, 3)};
+  return out.sort((a, b) => b.v - a.v);
 }
 
-const LEVELS = {
-  1: {depth:1, noise:300},
-  2: {depth:2, noise:150},
-  3: {depth:2, noise:40},
-  4: {depth:3, noise:0},
-  5: {depth:4, noise:0}
-};
+// Bewertung eines Zuges vor dem Ziehen (Centipawn Loss gegenüber bestem Zug)
+function analyzeMove(m){
+  const list = rootScores(2);
+  const best = list[0];
+  const played = list.find(x => x.m.from === m.from && x.m.to === m.to &&
+                               (x.m.promotion || '') === (m.promotion || '')) || best;
+  const cpl = Math.max(0, best.v - played.v);
+  const gap = list.length > 1 ? best.v - list[1].v : 0;
+  const isBest = played === best || cpl <= 5;
+  // Heuristik für Opfer: Figur (ab Springer) zieht auf ein Feld, das der Gegner schlagen kann
+  let sac = false;
+  if (!m.captured && m.piece !== 'p' && m.piece !== 'k') {
+    g.move({from:m.from, to:m.to, promotion:m.promotion});
+    sac = g.moves({verbose:true}).some(x => x.to === m.to && x.captured);
+    g.undo();
+  }
+  let cat;
+  if (isBest && sac && gap >= 150 && VAL[m.piece] >= 300) cat = 'brilliant';
+  else if (isBest && gap >= 150) cat = 'great';
+  else if (isBest) cat = 'best';
+  else if (cpl <= 20) cat = 'excellent';
+  else if (cpl <= 50) cat = 'good';
+  else if (cpl <= 100) cat = 'inaccuracy';
+  else if (cpl <= 250) cat = 'mistake';
+  else cat = 'blunder';
+  return {cat, cpl, bestSan: best.m.san, gap, sac};
+}
 
-// ---------- Spielzustand und UI ----------
-let S, hist, logArr, selected, playerColor, level;
+// Bewertung aus Sicht Weiß, für Anzeige
+function fmtEval(v){
+  const w = g.turn() === 'w' ? v : -v;
+  if (Math.abs(v) > MATE - 500) {
+    const n = Math.ceil((MATE - Math.abs(v)) / 2);
+    return (w > 0 ? 'Weiß' : 'Schwarz') + ' setzt in ca. ' + n + ' Zügen matt';
+  }
+  return fmtPawns(w);
+}
+
+/* ==================== Spielablauf ==================== */
+function humanTurn(){ return mode !== 'bot' || g.turn() === humanColor; }
+
+function playMove(m, an){
+  const side = g.turn();
+  const done = g.move({from:m.from, to:m.to, promotion:m.promotion});
+  recs.push({san:done.san, side, from:m.from, to:m.to, fen:g.fen(),
+             ev:evalPos(g), an, cap:m.captured || null});
+  reviewIdx = null; sel = null;
+  renderAll();
+}
+
+// Zug des Spielers (Bot-Modus, lokal oder Analyse)
+function userMove(m){
+  const an = mode === 'analyse' ? null : analyzeMove(m);
+  playMove(m, an);
+  if (mode === 'bot' && !g.game_over()) scheduleBot();
+}
+
+function scheduleBot(){
+  clearTimeout(botTimer);
+  if (g.game_over() || mode !== 'bot' || g.turn() === humanColor) { renderAll(); return; }
+  busy = true; renderAll();
+  botTimer = setTimeout(() => {
+    const L = LEVELS[level];
+    const list = rootScores(L.depth).map(x => ({m:x.m,
+      s: x.v + (L.noise ? (Math.random() * 2 - 1) * L.noise : 0)}));
+    list.sort((a, b) => b.s - a.s);
+    busy = false;
+    playMove(list[0].m, null);
+  }, 80);
+}
 
 function newGame(){
-  playerColor = document.getElementById('color').value;
-  level = document.getElementById('level').value;
-  S = newState(); hist = []; logArr = []; selected = -1;
-  document.getElementById('analysis').textContent = 'Klicke auf "Analysieren" für die beste Fortsetzung.';
-  render();
-  botTurn();
+  clearTimeout(botTimer); busy = false;
+  mode = $('mode').value; level = $('level').value; humanColor = $('color').value;
+  g = new Chess(); recs = []; sel = null; reviewIdx = null;
+  $('hintOut').textContent = HINT_TEXT;
+  renderAll();
+  if (mode === 'bot' && humanColor === 'b') scheduleBot();
 }
 
-function moveText(m, pre){
-  if (m.castle) return m.castle === 'K' ? 'O-O' : 'O-O-O';
-  const p = pre.b[m.from];
-  const cap = pre.b[m.to] || m.ep ? 'x' : '';
-  return (p[1] === 'P' ? (cap ? sqName(m.from)[0] : '') : p[1]) + cap + sqName(m.to) + (m.promo ? '=' + m.promo : '');
-}
-
-function pushMove(m, note){
-  const pre = S;
-  const txt = moveText(m, pre);
-  hist.push(pre);
-  S = applyMove(pre, m);
-  const n = Math.ceil((hist.length) / 2);
-  const prefix = pre.turn === 'w' ? n + '. ' : n + '... ';
-  logArr.push(prefix + txt + (note || ''));
-}
-
-function playerMove(m){
-  // Fehleranalyse vor dem Zug: Vergleich mit bestem Zug (Tiefe 2)
-  const bm = bestMove(S, 2, 0);
-  const playedV = -negamax(applyMove(S, m), 1, -Infinity, Infinity);
-  const loss = bm.value - playedV;
-  let note = '';
-  if (!(bm.move.from === m.from && bm.move.to === m.to) && loss >= 150) {
-    note = loss >= 300 ? ' ??' : ' ?';
-    note += ' (besser: ' + moveText(bm.move, S) + ')';
-  }
-  pushMove(m, note);
-}
-
-function botTurn(){
-  if (S.turn === playerColor) return;
-  const L = LEVELS[level];
-  setTimeout(() => {
-    if (!legal(S).length) { render(); return; }
-    const r = bestMove(S, L.depth, L.noise);
-    pushMove(r.move, '');
-    render();
-  }, 60);
-}
-
+// Im Bot-Modus bis zum eigenen Zug zurücknehmen (Bot-Antwort und eigener Zug)
 function undo(){
-  if (!hist.length) return;
-  S = hist.pop(); logArr.pop();
-  if (S.turn !== playerColor && hist.length) { S = hist.pop(); logArr.pop(); }
-  selected = -1;
-  render();
+  if (busy || !recs.length) return;
+  if (mode === 'bot' && !recs.some(r => r.side === humanColor)) return;
+  clearTimeout(botTimer);
+  do { g.undo(); recs.pop(); }
+  while (mode === 'bot' && recs.length && g.turn() !== humanColor);
+  sel = null; reviewIdx = null;
+  renderAll();
 }
 
-function onClick(sq){
-  if (S.turn !== playerColor || legal(S).length === 0) return;
-  const ms = legal(S);
-  const p = S.b[sq];
-  if (selected >= 0) {
-    const cand = ms.filter(x => x.from === selected && x.to === sq);
-    if (cand.length) {
-      const mv = cand.find(x => x.promo === 'Q') || cand[0];
-      playerMove(mv);
-      selected = -1;
-      render();
-      botTurn();
+function step(d){
+  if (!recs.length) return;
+  const cur = reviewIdx === null ? recs.length - 1 : reviewIdx;
+  const idx = Math.max(-1, Math.min(recs.length - 1, cur + d));
+  reviewIdx = idx === recs.length - 1 ? null : idx;
+  sel = null;
+  renderAll();
+}
+
+function showHints(){
+  if (g.game_over() || reviewIdx !== null) return;
+  const list = rootScores(3).slice(0, 3);
+  $('hintOut').innerHTML = list.map((x, i) => (i + 1) + '. <b>' + x.m.san + '</b> ' + fmtEval(x.v)).join('<br>') +
+    '<div class="note">Schätzung der internen Suche, keine offizielle Bewertung.</div>';
+}
+
+function onSquare(name){
+  if (busy || g.game_over()) return;
+  if (reviewIdx !== null) { reviewIdx = null; sel = null; renderAll(); return; }
+  if (!humanTurn()) return;
+  if (sel && sel !== name) {
+    const cands = g.moves({square:sel, verbose:true}).filter(m => m.to === name);
+    if (cands.length) {
+      if (cands.length > 1 && cands[0].promotion) { askPromotion(cands); return; }
+      userMove(cands[0]);
       return;
     }
   }
-  selected = (p && p[0] === S.turn) ? sq : -1;
-  render();
+  const p = g.get(name);
+  sel = (p && p.color === g.turn()) ? name : null;
+  renderAll();
 }
 
-function gameStatus(){
-  const ms = legal(S);
-  const chk = inCheck(S.b, S.turn);
-  if (!ms.length) return chk ? 'Matt. ' + (S.turn === 'w' ? 'Schwarz' : 'Weiß') + ' gewinnt.' : 'Patt. Remis.';
-  return (S.turn === 'w' ? 'Weiß' : 'Schwarz') + ' am Zug' + (chk ? ' (Schach!)' : '') + (S.turn === playerColor ? ' - du bist dran' : ' - Bot denkt');
+function askPromotion(cands){
+  const box = $('promo'); box.innerHTML = '';
+  const color = g.turn();
+  const names = {q:'Dame', r:'Turm', b:'Läufer', n:'Springer'};
+  for (const t of ['q', 'r', 'b', 'n']) {
+    const m = cands.find(x => x.promotion === t);
+    if (!m) continue;
+    const btn = document.createElement('button');
+    btn.className = 'pc ' + color;
+    btn.textContent = PIECE[t];
+    btn.title = names[t];
+    btn.onclick = () => { $('overlay').classList.remove('show'); userMove(m); };
+    box.appendChild(btn);
+  }
+  $('overlay').classList.add('show');
 }
 
-function render(){
-  const bd = document.getElementById('board');
-  bd.innerHTML = '';
-  const flip = playerColor === 'b';
-  const ms = legal(S);
-  const targets = selected >= 0 ? ms.filter(m => m.from === selected).map(m => m.to) : [];
-  const kingChk = inCheck(S.b, S.turn) ? kingSq(S.b, S.turn) : -1;
-  for (let d = 0; d < 64; d++) {
-    const sq = flip ? 63 - d : d;
-    const r = sq >> 3, c = sq & 7;
-    const div = document.createElement('div');
-    div.className = 'sq ' + (((r + c) % 2) ? 'dark' : 'light');
-    if (S.last && (sq === S.last.from || sq === S.last.to)) div.classList.add('last');
-    if (sq === selected) div.classList.add('sel');
-    if (sq === kingChk) div.classList.add('check');
-    const p = S.b[sq];
+/* ==================== Anzeige ==================== */
+function viewPos(){
+  if (reviewIdx === null) return g;
+  return new Chess(reviewIdx < 0 ? START_FEN : recs[reviewIdx].fen);
+}
+
+function coord(t, light, where){
+  const s = document.createElement('span');
+  s.className = 'coord ' + where;
+  s.textContent = t;
+  s.style.color = light ? '#739552' : '#ebecd0';
+  return s;
+}
+
+function renderBoard(){
+  const pos = viewPos();
+  const last = reviewIdx === null ? (recs.length ? recs[recs.length - 1] : null)
+                                  : (reviewIdx >= 0 ? recs[reviewIdx] : null);
+  const targets = (sel && reviewIdx === null) ? pos.moves({square:sel, verbose:true}) : [];
+  const tmap = new Map(targets.map(m => [m.to, m.captured ? 'cap' : 'quiet']));
+  let chk = null;
+  if (pos.in_check()) {
+    const bd = pos.board();
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+      const p = bd[i][j];
+      if (p && p.type === 'k' && p.color === pos.turn()) chk = FILES[j] + (8 - i);
+    }
+  }
+  const bd = $('board'); bd.innerHTML = '';
+  for (let vr = 0; vr < 8; vr++) for (let vc = 0; vc < 8; vc++) {
+    const r = flip ? 7 - vr : vr, c = flip ? 7 - vc : vc;
+    const name = FILES[c] + (8 - r);
+    const light = (r + c) % 2 === 0;
+    const d = document.createElement('div');
+    d.className = 'sq ' + (light ? 'light' : 'dark');
+    d.onclick = () => onSquare(name);
+    const ov = k => { const o = document.createElement('div'); o.className = 'ov ' + k; d.appendChild(o); };
+    if (last && (name === last.from || name === last.to)) ov('last');
+    if (name === chk) ov('chk');
+    if (sel === name && reviewIdx === null) ov('sel');
+    const p = pos.get(name);
     if (p) {
-      div.textContent = {K:'\u265A',Q:'\u265B',R:'\u265C',B:'\u265D',N:'\u265E',P:'\u265F'}[p[1]];
-      div.classList.add(p[0]);
+      const s = document.createElement('span');
+      s.className = 'pc ' + p.color;
+      s.textContent = PIECE[p.type];
+      d.appendChild(s);
     }
-    if (targets.includes(sq)) {
+    if (tmap.has(name)) {
       const dot = document.createElement('div');
-      dot.className = 'dot';
-      div.appendChild(dot);
+      dot.className = tmap.get(name) === 'cap' ? 'ring' : 'dot';
+      d.appendChild(dot);
     }
-    div.onclick = () => onClick(sq);
-    bd.appendChild(div);
+    if (vc === 0) d.appendChild(coord(8 - r, light, 'l'));
+    if (vr === 7) d.appendChild(coord(FILES[c], light, 'b'));
+    bd.appendChild(d);
   }
-  // Evaluationsleiste (Weiß-Anteil)
-  const e = evalBoard(S.b);
-  const pct = 100 / (1 + Math.exp(-e / 400));
-  document.getElementById('evalfill').style.height = pct + '%';
-  document.getElementById('status').textContent = gameStatus();
-  // Protokoll
-  const lg = document.getElementById('log');
-  let html = '';
-  for (let i = 0; i < logArr.length; i += 2) {
-    html += (i / 2 + 1) + '. ' + (logArr[i] || '') + '   ' + (logArr[i+1] || '') + '\n';
-  }
-  lg.textContent = html;
-  lg.scrollTop = lg.scrollHeight;
 }
 
-function analyse(){
-  const r = bestMove(S, 3, 0);
-  const sign = S.turn === 'w' ? 1 : -1;
-  const fmt = v => {
-    if (Math.abs(v) > 90000) return 'Matt in Sicht';
-    return ((sign * v) / 100).toFixed(2).replace(/^(-?)/, '$1') ;
-  };
-  const top = r.top.map(x => moveText(x.m, S) + ' (' + fmt(x.v) + ')').join(', ');
-  const whiteEval = (evalBoard(S.b) / 100).toFixed(2);
-  document.getElementById('analysis').innerHTML =
-    '<b>Bester Zug:</b> ' + moveText(r.move, S) + '<br>' +
-    '<b>Bewertung</b> (aus Sicht der Seite am Zug): ' + fmt(r.value) + '<br>' +
-    '<b>Statische Stellung</b> (Weiß-Vorteil in Bauern): ' + whiteEval + '<br>' +
-    '<b>Top 3:</b> ' + top;
+function renderStatus(){
+  let t;
+  if (g.in_checkmate()) t = 'Schachmatt. ' + (g.turn() === 'w' ? 'Schwarz' : 'Weiß') + ' gewinnt.';
+  else if (g.in_stalemate()) t = 'Patt. Remis.';
+  else if (g.in_threefold_repetition()) t = 'Remis durch dreifache Stellungswiederholung.';
+  else if (g.insufficient_material()) t = 'Remis durch unzureichendes Material.';
+  else if (g.in_draw()) t = 'Remis durch die 50-Züge-Regel.';
+  else t = (g.turn() === 'w' ? 'Weiß' : 'Schwarz') + ' am Zug' + (g.in_check() ? ' (Schach)' : '') +
+           (busy ? ' - Computer denkt nach ...' : '');
+  $('status').textContent = t;
 }
 
-document.getElementById('new').onclick = newGame;
-document.getElementById('undo').onclick = undo;
-document.getElementById('ana').onclick = analyse;
-document.getElementById('color').onchange = newGame;
-document.getElementById('level').onchange = newGame;
-newGame();
+function renderEval(){
+  let ev;
+  if (reviewIdx === null) ev = evalPos(g);
+  else ev = reviewIdx >= 0 ? recs[reviewIdx].ev : evalPos(new Chess());
+  $('evalfill').style.height = (100 / (1 + Math.exp(-ev / 400))).toFixed(1) + '%';
+  $('evalText').textContent = 'Stellung: ' + fmtPawns(ev) + ' (Weiß-Perspektive, interne Schätzung)';
+}
+
+function renderMoves(){
+  const box = $('moves'); box.innerHTML = '';
+  for (let i = 0; i < recs.length; i += 2) {
+    const row = document.createElement('div'); row.className = 'mrow';
+    const num = document.createElement('span'); num.textContent = (i / 2 + 1) + '.';
+    row.appendChild(num);
+    [i, i + 1].forEach(k => {
+      const s = document.createElement('span');
+      if (k < recs.length) {
+        const cur = reviewIdx === null ? k === recs.length - 1 : reviewIdx === k;
+        s.className = 'mv' + (cur ? ' cur' : '');
+        s.textContent = recs[k].san + (recs[k].an && CAT_SYM[recs[k].an.cat] ? ' ' + CAT_SYM[recs[k].an.cat] : '');
+        s.onclick = () => { reviewIdx = k === recs.length - 1 ? null : k; sel = null; renderAll(); };
+      }
+      row.appendChild(s);
+    });
+    box.appendChild(row);
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function explain(a){
+  switch (a.cat) {
+    case 'brilliant': return 'Ein Figurenopfer, das die interne Suche als klar beste Fortsetzung wertet. Die Einstufung ist eine heuristische Näherung.';
+    case 'great': return 'Der klar beste Zug. Die Alternativen sind deutlich schlechter.';
+    case 'best': return 'Der stärkste Zug laut interner Suche.';
+    case 'excellent': return 'Praktisch gleichwertig mit dem besten Zug.';
+    case 'good': return 'Kleiner Verlust, die Stellung bleibt gut.';
+    case 'inaccuracy': return 'Ungenau. Der Vorteil sinkt, ohne dass Material verloren geht. Besser wäre ' + a.bestSan + '.';
+    case 'mistake': return 'Fehler. Die Stellung verschlechtert sich deutlich. Besser wäre ' + a.bestSan + '.';
+    default: return 'Grober Fehler. Die Stellung kippt merklich. Besser wäre ' + a.bestSan + '.';
+  }
+}
+
+function renderAnalysis(){
+  let idx = reviewIdx;
+  if (idx === null) {
+    idx = recs.length - 1;
+    while (idx >= 0 && !recs[idx].an) idx--;   // letzter bewerteter Zug
+  }
+  const out = $('analysisOut');
+  const r = idx >= 0 ? recs[idx] : null;
+  if (!r) { out.textContent = mode === 'analyse' ? 'Im Analysemodus werden keine Züge bewertet.' : 'Noch kein bewerteter Zug.'; return; }
+  if (!r.an) { out.textContent = 'Dieser Zug wurde nicht bewertet.'; return; }
+  const a = r.an;
+  out.innerHTML =
+    '<div><b>' + CAT_NAME[a.cat] + '</b> - ' + r.san + '</div>' +
+    '<div>Centipawn Loss: <b>' + a.cpl + '</b></div>' +
+    '<div>Stellung nach dem Zug: ' + fmtPawns(r.ev) + ' (Weiß)</div>' +
+    '<div>Engine-Bester Zug: ' + a.bestSan + '</div>' +
+    '<div style="margin-top:6px">' + explain(a) + '</div>' +
+    '<div class="note">Schätzung der internen Engine, keine offizielle Bewertung.</div>';
+}
+
+function renderStats(){
+  const me = mode === 'bot' ? humanColor : null;
+  const an = recs.filter(r => r.an && (me === null || r.side === me));
+  const cnt = {}; CATS.forEach(c => { cnt[c] = 0; });
+  an.forEach(r => { cnt[r.an.cat]++; });
+  const ref = me || 'w';
+  let got = 0, lost = 0;
+  for (const r of recs) if (r.cap) {
+    if (r.side === ref) got += VAL[r.cap]; else lost += VAL[r.cap];
+  }
+  const rows = [
+    ['Genauigkeit (bewertete Züge)', an.length ? avg(an.map(r => accFromCpl(r.an.cpl))).toFixed(1) + ' %' : '-'],
+    ['Durchschnittlicher CPL', an.length ? avg(an.map(r => r.an.cpl)).toFixed(0) : '-'],
+    ...CATS.map(c => [CAT_NAME[c], cnt[c]]),
+    ['Gespielte Züge', Math.ceil(recs.length / 2)],
+    ['Stellungsbewertung', fmtPawns(evalPos(g))],
+    ['Geschlagen (Bauern-Wert)', (got / 100).toFixed(1)],
+    ['Verloren (Bauern-Wert)', (lost / 100).toFixed(1)]
+  ];
+  $('stats').innerHTML = rows.map(([a, b]) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>').join('');
+}
+
+function drawChart(){
+  const cv = $('chart');
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#43403c'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+  if (!recs.length) return;
+  const pts = [0, ...recs.map(r => r.ev)].map(v => Math.max(-500, Math.min(500, v)));
+  ctx.strokeStyle = '#86a666'; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((v, i) => {
+    const x = i * (W / Math.max(1, pts.length - 1));
+    const y = H / 2 - (v / 500) * (H / 2 - 4);
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function renderSummary(){
+  const box = $('summary');
+  if (!g.game_over() || !recs.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const me = mode === 'bot' ? humanColor : null;
+  const an = recs.filter(r => r.an && (me === null || r.side === me));
+  if (!an.length) {
+    $('summaryBody').textContent = 'Keine bewerteten Züge vorhanden.';
+    return;
+  }
+  const acc = avg(an.map(r => accFromCpl(r.an.cpl)));
+  const cpl = avg(an.map(r => r.an.cpl));
+  const pick = cats => an.filter(r => cats.includes(r.an.cat)).map(r => r.san).join(', ') || '-';
+  const worst = an.slice().sort((a, b) => b.an.cpl - a.an.cpl).slice(0, 3)
+    .map(r => r.san + ' (' + r.an.cpl + ' cp, besser ' + r.an.bestSan + ')').join('<br>');
+  $('summaryBody').innerHTML =
+    '<table>' +
+    '<tr><td>Gesamtgenauigkeit</td><td>' + acc.toFixed(1) + ' %</td></tr>' +
+    '<tr><td>Durchschnittlicher CPL</td><td>' + cpl.toFixed(0) + '</td></tr>' +
+    '<tr><td>Beste Züge</td><td>' + pick(['best', 'great', 'brilliant']) + '</td></tr>' +
+    '<tr><td>Brilliant</td><td>' + pick(['brilliant']) + '</td></tr>' +
+    '</table>' +
+    '<div style="margin:10px 0 4px;color:var(--muted)">Größte Fehler</div><div>' + worst + '</div>';
+}
+
+function renderPgn(){
+  $('fenOut').value = g.fen();
+  $('pgnOut').value = g.pgn();
+}
+
+function renderAll(){
+  renderBoard(); renderStatus(); renderEval(); renderMoves();
+  renderAnalysis(); renderStats(); drawChart(); renderSummary(); renderPgn();
+}
+
+/* ==================== Hilfen ==================== */
+function toast(msg){
+  $('toast').textContent = msg;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { $('toast').textContent = ''; }, 2200);
+}
+async function copyText(text, label){
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    // Fallback für Browser ohne Clipboard-API
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  toast(label + ' kopiert.');
+}
+
+/* ==================== Ereignisse ==================== */
+$('new').onclick = newGame;
+$('undo').onclick = undo;
+$('flip').onclick = () => { flip = !flip; renderBoard(); };
+$('hint').onclick = showHints;
+$('live').onclick = () => { reviewIdx = null; sel = null; renderAll(); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('copyFen').onclick = () => copyText(g.fen(), 'FEN');
+$('copyPgn').onclick = () => copyText(g.pgn(), 'PGN');
+$('mode').onchange = newGame;
+$('color').onchange = newGame;
+$('level').onchange = newGame;
+$('overlay').onclick = e => { if (e.target.id === 'overlay') $('overlay').classList.remove('show'); };
+window.addEventListener('resize', () => drawChart());
+
+/* ==================== Start ==================== */
+if (typeof Chess === 'undefined') {
+  $('banner').textContent = 'Die Regelbibliothek chess.js konnte nicht geladen werden. Bitte Internetverbindung prüfen und die Seite neu laden.';
+  $('banner').style.display = 'block';
+  $('status').textContent = 'Spiel nicht verfügbar.';
+} else {
+  newGame();
+}
 </script>
 </body>
+</html>
