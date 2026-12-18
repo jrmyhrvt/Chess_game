@@ -96,7 +96,7 @@ main{
 .sq:hover .ov.hover{background:rgba(255,255,255,.12)}
 
 .ov{position:absolute;inset:0;pointer-events:none}
-.ov.last{background:rgba(245,230,90,.42)}
+.ov.last{background:rgba(245,230,90,.42);box-shadow:inset 0 0 0 3px rgba(245,230,90,.9)}
 .ov.sel{background:rgba(38,120,48,.48)}
 .ov.chk{background:radial-gradient(circle,rgba(225,55,45,.92) 0%,rgba(225,55,45,0) 72%)}
 
@@ -211,6 +211,28 @@ td+td{text-align:right;font-variant-numeric:tabular-nums;color:#d6d2c9}
   .board-shell{flex:0 0 auto}
   .status-bar,.btns{width:100%}
 }
+.ov.mate{background:radial-gradient(circle,rgba(225,55,45,.95) 0%,rgba(225,55,45,0) 72%);animation:matePulse .9s ease-in-out 4}
+@keyframes matePulse{0%,100%{opacity:.35}50%{opacity:1}}
+.mv.c-brilliant{color:#26c6da;font-weight:600}
+.mv.c-great{color:#42a5f5;font-weight:600}
+.mv.c-best{color:#9ccc65}
+.mv.c-excellent{color:#81c784}
+.mv.c-good{color:#c5e1a5}
+.mv.c-inaccuracy{color:#f3cf7a}
+.mv.c-mistake{color:#ffa726}
+.mv.c-blunder{color:#ef5350;font-weight:600}
+.board{box-shadow:0 18px 40px rgba(0,0,0,.45),0 0 0 6px #2a2622;border-radius:10px}
+.sq.light{background:#eeeed2}
+.sq.dark{background:#779556}
+.pc{transition:filter .15s}
+.sq:hover .pc{filter:brightness(1.08)}
+.card{box-shadow:0 8px 24px rgba(0,0,0,.28)}
+button{transition:background .15s,transform .08s,box-shadow .15s}
+button:hover{box-shadow:0 2px 10px rgba(0,0,0,.3)}
+button:active{transform:translateY(1px)}
+.mv{border-radius:6px}
+.pc.fall{transform-origin:50% 92%;animation:kingFall .75s cubic-bezier(.5,0,.8,.4) .3s forwards}
+@keyframes kingFall{0%{transform:rotate(0)}70%{transform:rotate(-96deg)}85%{transform:rotate(-84deg)}100%{transform:rotate(-90deg)}}
 </style>
 </head>
 <body>
@@ -264,13 +286,7 @@ td+td{text-align:right;font-variant-numeric:tabular-nums;color:#d6d2c9}
         <select id="color"><option value="w">Weiß</option><option value="b">Schwarz</option></select>
       </label>
       <label>Schwierigkeit
-        <select id="level">
-          <option value="1">1 - Anfänger</option>
-          <option value="2">2 - Leicht</option>
-          <option value="3">3 - Mittel</option>
-          <option value="4" selected>4 - Schwer</option>
-          <option value="5">5 - Experte</option>
-        </select>
+        <select id="level"></select>
       </label>
     </div>
 
@@ -331,17 +347,18 @@ const CATS = ['brilliant','great','best','excellent','good','inaccuracy','mistak
 const CAT_NAME = {brilliant:'Brilliant (!!)', great:'Great (!)', best:'Best', excellent:'Excellent',
   good:'Good', inaccuracy:'Inaccuracy (?)', mistake:'Mistake (??)', blunder:'Blunder (???)'};
 const CAT_SYM = {brilliant:'!!', great:'!', best:'', excellent:'', good:'', inaccuracy:'?', mistake:'??', blunder:'???'};
-const LEVELS = {
-  1:{depth:1, noise:250}, 2:{depth:1, noise:90}, 3:{depth:2, noise:40},
-  4:{depth:2, noise:0},   5:{depth:3, noise:0}
-};
+const ELO_STEPS = []; for (let e = 100; e <= 1200; e += 50) ELO_STEPS.push(e);
+// Geschaetzte Parameter je Elo-Stufe (NICHT gemessen): Suchtiefe, Rauschen, Zufallszugwahrscheinlichkeit
+function botParams(e){ const t = (Number(e) - 100) / 1100; return {depth: Number(e) >= 900 ? 2 : 1, noise: Math.round(300 * Math.pow(1 - t, 1.5)), rand: +(0.6 * (1 - t)).toFixed(2)}; }
 const HINT_TEXT = 'Auf "Beste Züge" klicken, um die Top-3-Züge der Engine zu sehen.';
 const READY = typeof Chess !== 'undefined';
+function populateLevels(){ const sel = $('level'); sel.innerHTML = ''; ELO_STEPS.forEach(e => { const o = document.createElement('option'); o.value = String(e); o.textContent = e + ' Elo (geschaetzt)'; if (e === 800) o.selected = true; sel.appendChild(o); }); }
+populateLevels();
 
 /* ==================== Zustand ==================== */
 let g = null;
 let recs = [];
-let mode = 'bot', level = '4', humanColor = 'w', flip = false;
+let mode = 'bot', level = '800', humanColor = 'w', flip = false;
 let sel = null;
 let busy = false;
 let reviewIdx = null;
@@ -457,7 +474,9 @@ function fmtEval(v){
 /* ==================== Spielablauf ==================== */
 function humanTurn(){ return mode !== 'bot' || g.turn() === humanColor; }
 
+let animMove = null;
 function playMove(m, an){
+  animMove = {from:m.from, to:m.to};
   const side = g.turn();
   const done = g.move({from:m.from, to:m.to, promotion:m.promotion});
   recs.push({san:done.san, side, from:m.from, to:m.to, fen:g.fen(),
@@ -478,7 +497,11 @@ function scheduleBot(){
   if (g.game_over() || mode !== 'bot' || g.turn() === humanColor) { busy = false; renderAll(); return; }
   busy = true; renderAll();
   botTimer = setTimeout(() => {
-    const L = LEVELS[level];
+    const L = botParams(level);
+    if (Math.random() < L.rand) {
+      const ms = g.moves({verbose:true});
+      busy = false; playMove(ms[Math.floor(Math.random() * ms.length)], null); return;
+    }
     const list = rootScores(L.depth).map(x => ({m:x.m,
       s: x.v + (L.noise ? (Math.random() * 2 - 1) * L.noise : 0)}));
     list.sort((a, b) => b.s - a.s);
@@ -579,12 +602,15 @@ function coord(t, light, where){
   return s;
 }
 
+function sqView(name){ const c = FILES.indexOf(name[0]), r = 8 - Number(name[1]); return {vr: flip ? 7 - r : r, vc: flip ? 7 - c : c}; }
 function renderBoard(){
   const pos = viewPos();
   const last = reviewIdx === null ? (recs.length ? recs[recs.length - 1] : null)
                                   : (reviewIdx >= 0 ? recs[reviewIdx] : null);
   const targets = (sel && reviewIdx === null) ? pos.moves({square:sel, verbose:true}) : [];
   const tmap = new Map(targets.map(m => [m.to, m.captured ? 'cap' : 'quiet']));
+  const mate = pos.in_checkmate();
+  let animEl = null;
   let chk = null;
   if (pos.in_check()) {
     const bd = pos.board();
@@ -604,13 +630,20 @@ function renderBoard(){
     const ov = k => { const o = document.createElement('div'); o.className = 'ov ' + k; d.appendChild(o); };
     ov('hover');
     if (last && (name === last.from || name === last.to)) ov('last');
-    if (name === chk) ov('chk');
+    if (name === chk) ov(mate ? 'mate' : 'chk');
     if (sel === name && reviewIdx === null) ov('sel');
     const p = pos.get(name);
     if (p) {
       const s = document.createElement('span');
       s.className = 'pc ' + p.color;
       s.textContent = PIECE[p.type];
+      if (mate && p.type === 'k' && p.color === pos.turn()) s.className += ' fall';
+      if (animMove && reviewIdx === null && name === animMove.to) {
+        const a = sqView(animMove.from), b = sqView(name);
+        s.style.transition = 'none';
+        s.style.transform = 'translate(' + ((a.vc - b.vc) * 100) + '%,' + ((a.vr - b.vr) * 100) + '%)';
+        animEl = s;
+      }
       d.appendChild(s);
     }
     if (tmap.has(name)) {
@@ -622,6 +655,8 @@ function renderBoard(){
     if (vr === 7) d.appendChild(coord(FILES[c], light, 'b'));
     bd.appendChild(d);
   }
+  if (animEl) { void animEl.offsetWidth; animEl.style.transition = 'transform .22s ease-out'; animEl.style.transform = 'translate(0,0)'; }
+  animMove = null;
 }
 
 function renderStatus(){
@@ -654,7 +689,7 @@ function renderMoves(){
       const s = document.createElement('span');
       if (k < recs.length) {
         const cur = reviewIdx === null ? k === recs.length - 1 : reviewIdx === k;
-        s.className = 'mv' + (cur ? ' cur' : '');
+        s.className = 'mv' + (cur ? ' cur' : '') + (recs[k].an ? ' c-' + recs[k].an.cat : '');
         s.textContent = recs[k].san + (recs[k].an && CAT_SYM[recs[k].an.cat] ? ' ' + CAT_SYM[recs[k].an.cat] : '');
         s.onclick = () => { reviewIdx = k === recs.length - 1 ? null : k; sel = null; renderAll(); };
       }
@@ -714,6 +749,7 @@ function renderStats(){
   }
   const sfx = me ? '' : ' (Weiß)';
   const rows = [
+    ...(mode === 'bot' ? [['Bot-St\u00e4rke', level + ' Elo (gesch\u00e4tzt)']] : []),
     ['Genauigkeit', an.length ? avg(an.map(r => accFromCpl(r.an.cpl))).toFixed(1) + ' %' : '-'],
     ['Ø CPL', an.length ? avg(an.map(r => r.an.cpl)).toFixed(0) : '-'],
     ...CATS.map(c => [CAT_NAME[c], cnt[c]]),
