@@ -8,89 +8,244 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <style>
 *{box-sizing:border-box}
-:root{--bg:#262421;--panel:#302e2b;--line:#43403c;--text:#e6e4e0;--muted:#9c9891;
-  --lite:#ebecd0;--dark:#739552;--accent:#86a666}
-body{margin:0;background:var(--bg);color:var(--text);
-  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;
-  padding:14px 24px;border-bottom:1px solid var(--line)}
-header h1{font-size:17px;margin:0;font-weight:600}
+:root{
+  --bg:#181715;
+  --bg-elev:#211f1c;
+  --panel:#262420;
+  --panel-2:#2e2b27;
+  --line:#3b3732;
+  --line-soft:#2f2c28;
+  --text:#f0eee9;
+  --muted:#a6a197;
+  --lite:#edeed1;
+  --dark:#769656;
+  --accent:#8ab160;
+  --accent-ink:#14190f;
+  --danger:#d9534f;
+  --radius:12px;
+  --shadow:0 10px 30px rgba(0,0,0,.32);
+  --board-size:min(560px,calc(100vw - 110px));
+}
+html,body{margin:0;padding:0;background:radial-gradient(circle at top,#24211d 0%,var(--bg) 58%);color:var(--text);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+
+header{
+  position:sticky;top:0;z-index:20;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;
+  padding:14px 28px;
+  background:rgba(24,23,21,.88);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line-soft)
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{
+  width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--lite),var(--dark));color:#161813;font-size:20px;font-weight:700;
+  box-shadow:0 2px 8px rgba(0,0,0,.35)
+}
+header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em}
 header span{color:var(--muted);font-size:12px}
-#banner{display:none;background:#5a2d2d;color:#fff;padding:10px 24px}
-main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;padding:20px;max-width:1140px;margin:0 auto}
-.stage{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
-.boardRow{display:flex;gap:10px;width:min(78vh,100%,600px)}
-#evalbar{width:16px;flex:none;background:#1b1a18;position:relative;border:1px solid var(--line)}
-#evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#e6e4e0;transition:height .25s linear}
-#board{flex:1;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:1px solid var(--line);min-width:0}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;
-  font-size:clamp(22px,6vw,50px);user-select:none;line-height:1}
+
+#banner{display:none;background:#6e2b2b;color:#fff;padding:12px 28px;border-bottom:1px solid rgba(255,255,255,.12)}
+
+main{
+  display:grid;
+  grid-template-columns:max-content 360px;
+  justify-content:center;
+  align-items:start;
+  gap:28px;
+  padding:26px 24px 48px;
+  max-width:1060px;
+  margin:0 auto
+}
+
+.stage{
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+  width:max-content;max-width:100%;flex:none
+}
+
+.board-shell{
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;
+  box-shadow:var(--shadow)
+}
+.boardRow{display:flex;align-items:stretch;gap:12px}
+
+#evalbar{
+  width:20px;height:var(--board-size);flex:0 0 20px;
+  background:#1c1b18;position:relative;border-radius:6px;overflow:hidden;
+  border:1px solid var(--line)
+}
+#evalfill{
+  position:absolute;left:0;right:0;bottom:0;height:50%;
+  background:linear-gradient(180deg,#f5f4ef,#dcd9cf);
+  transition:height .25s ease
+}
+
+/* Festes 8x8-Brett: Spuren gleich breit, keine abgeschnittenen Felder */
+#board{
+  width:var(--board-size);height:var(--board-size);flex:0 0 var(--board-size);
+  display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+  border-radius:8px;overflow:hidden;border:1px solid var(--line)
+}
+.sq{
+  position:relative;width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;user-select:none;overflow:hidden
+}
 .sq.light{background:var(--lite)}
 .sq.dark{background:var(--dark)}
+.sq:hover .ov.hover{background:rgba(255,255,255,.12)}
+
 .ov{position:absolute;inset:0;pointer-events:none}
-.ov.last{background:rgba(205,210,106,.55)}
-.ov.sel{background:rgba(20,85,30,.5)}
-.ov.chk{background:radial-gradient(circle,rgba(220,50,40,.9) 0%,rgba(220,50,40,0) 70%)}
-.dot{position:absolute;width:28%;height:28%;left:36%;top:36%;border-radius:50%;background:rgba(0,0,0,.22);pointer-events:none}
-.ring{position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(0,0,0,.2);pointer-events:none}
-.pc{position:relative;z-index:1}
-.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 1px #000}
-.pc.b{color:#111}
-.coord{position:absolute;font-size:10px;font-weight:600;z-index:2;pointer-events:none}
-.coord.l{left:3px;top:2px}
-.coord.b{right:3px;bottom:1px}
-#status{min-height:22px;font-size:15px}
+.ov.last{background:rgba(245,230,90,.42)}
+.ov.sel{background:rgba(38,120,48,.48)}
+.ov.chk{background:radial-gradient(circle,rgba(225,55,45,.92) 0%,rgba(225,55,45,0) 72%)}
+
+.dot{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:20px;height:20px;border-radius:50%;
+  background:rgba(20,24,18,.28);pointer-events:none;z-index:2
+}
+.ring{
+  position:absolute;inset:5px;border-radius:50%;
+  border:5px solid rgba(20,24,18,.26);pointer-events:none;z-index:2
+}
+
+/* Alle Figuren exakt gleich groß und zentriert */
+.pc{
+  position:relative;z-index:1;
+  width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:44px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Symbol","Noto Sans Symbols",sans-serif
+}
+.pc.w{color:#ffffff;text-shadow:0 2px 3px rgba(0,0,0,.78),0 0 1px rgba(0,0,0,.95)}
+.pc.b{color:#171715;text-shadow:0 1px 0 rgba(255,255,255,.22)}
+
+.coord{
+  position:absolute;font-size:10px;font-weight:700;letter-spacing:.02em;
+  z-index:3;pointer-events:none;opacity:.92
+}
+.coord.l{left:4px;top:3px}
+.coord.b{right:4px;bottom:2px}
+
+.status-bar{
+  width:100%;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap
+}
+#status{font-size:14px;font-weight:600}
 #evalText{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.card{background:var(--panel);border:1px solid var(--line);padding:14px;margin-bottom:14px}
-h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:600}
-label{display:block;margin-bottom:8px;color:var(--muted);font-size:12px}
-select,input,textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);padding:7px;font:inherit;margin-top:4px}
-textarea{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical;min-height:70px}
-button{background:#3a3733;color:var(--text);border:1px solid var(--line);padding:8px 12px;font:inherit;cursor:pointer}
-button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);color:#1d1c1a;border-color:var(--accent);font-weight:600}
-.btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.btns.left{justify-content:flex-start}
-table{width:100%;border-collapse:collapse}
-td{padding:4px 2px;border-bottom:1px solid var(--line)}
-td+td{text-align:right;font-variant-numeric:tabular-nums}
-#moves{height:210px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
-.mrow{display:grid;grid-template-columns:36px 1fr 1fr;padding:3px 4px;align-items:center}
-.mv{cursor:pointer;padding:2px 4px}
-.mv:hover{background:#3a3733}
-.mv.cur{background:#42503a}
-#chart{width:100%;height:120px;display:block;margin-top:8px}
-.note{color:var(--muted);font-size:12px;margin-top:6px}
-#overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
+
+.btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+button{
+  background:var(--panel-2);color:var(--text);border:1px solid var(--line);
+  border-radius:9px;padding:8px 12px;font-family:inherit;font-size:13px;font-weight:500;line-height:1.2;cursor:pointer;
+  transition:background .15s,border-color .15s,transform .08s
+}
+button:hover{background:#383530;border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.primary:hover{background:#9ac070;border-color:#9ac070}
+
+aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:76px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:15px 16px;box-shadow:0 4px 16px rgba(0,0,0,.18)
+}
+h2{
+  font-size:11px;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--muted);margin:0 0 11px;font-weight:700
+}
+label{display:block;margin-bottom:10px;color:var(--muted);font-size:12px}
+label:last-child{margin-bottom:0}
+select,input,textarea{
+  width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px;font:inherit;margin-top:5px;outline:none
+}
+select:focus,input:focus,textarea:focus{border-color:var(--accent)}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;resize:vertical;min-height:72px}
+
+.badge{
+  display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;
+  background:rgba(138,177,96,.18);color:#c3e09f;border:1px solid rgba(138,177,96,.35);margin-right:6px
+}
+.badge.warn{background:rgba(224,168,58,.16);color:#f3cf7a;border-color:rgba(224,168,58,.35)}
+.badge.bad{background:rgba(217,83,79,.18);color:#f29b98;border-color:rgba(217,83,79,.38)}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 2px;border-bottom:1px solid var(--line-soft)}
+tr:last-child td{border-bottom:none}
+td+td{text-align:right;font-variant-numeric:tabular-nums;color:#d6d2c9}
+
+#moves{
+  height:190px;overflow:auto;background:var(--bg);border:1px solid var(--line-soft);
+  border-radius:8px;padding:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px
+}
+.mrow{display:grid;grid-template-columns:38px 1fr 1fr;padding:2px 4px;align-items:center;gap:4px}
+.mrow>span:first-child{color:var(--muted)}
+.mv{cursor:pointer;padding:3px 6px;border-radius:5px}
+.mv:hover{background:var(--panel-2)}
+.mv.cur{background:rgba(138,177,96,.26);color:#e9f6d8;font-weight:600}
+
+#chart{
+  width:100%;height:112px;display:block;margin-top:10px;
+  background:var(--bg);border:1px solid var(--line-soft);border-radius:8px
+}
+.note{color:var(--muted);font-size:11.5px;margin-top:8px}
+
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.68);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;z-index:50}
 #overlay.show{display:flex}
-#promo{background:var(--panel);border:1px solid var(--line);padding:16px;display:flex;gap:8px}
-#promo button{font-size:34px;width:64px;line-height:1.1}
-#toast{font-size:12px;color:var(--accent);min-height:16px;margin-top:6px}
-@media(max-width:900px){main{grid-template-columns:1fr;padding:12px;gap:16px}}
+#promo{
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:18px;display:flex;gap:10px;box-shadow:var(--shadow)
+}
+#promo button{width:70px;height:70px;padding:0;display:flex;align-items:center;justify-content:center}
+#promo button .pc{width:64px;height:64px;font-size:42px}
+#toast{font-size:12px;color:var(--accent);min-height:18px;margin-top:8px;font-weight:600}
+
+@media(max-width:1020px){
+  main{grid-template-columns:1fr;justify-items:center}
+  aside{position:static;width:100%;max-width:594px}
+}
+@media(max-width:640px){
+  .stage{width:100%;overflow-x:auto;align-items:flex-start}
+  .board-shell{flex:0 0 auto}
+  .status-bar,.btns{width:100%}
+}
 </style>
 </head>
 <body>
 <header>
-  <h1>Schachplattform</h1>
-  <span>Engine-Werte sind interne Schätzungen, keine offiziellen Bewertungen</span>
+  <div class="brand">
+    <div class="brand-mark">&#9819;</div>
+    <div>
+      <h1>Schachplattform</h1>
+      <span>Engine-Werte sind interne Schätzungen, keine offiziellen Bewertungen</span>
+    </div>
+  </div>
 </header>
 <div id="banner"></div>
 
 <main>
   <section class="stage">
-    <div class="boardRow">
-      <div id="evalbar"><div id="evalfill"></div></div>
-      <div id="board"></div>
+    <div class="board-shell">
+      <div class="boardRow">
+        <div id="evalbar"><div id="evalfill"></div></div>
+        <div id="board"></div>
+      </div>
     </div>
-    <div id="evalText"></div>
-    <div id="status"></div>
+
+    <div class="status-bar">
+      <div id="status"></div>
+      <div id="evalText"></div>
+    </div>
+
     <div class="btns">
-      <button id="undo">Zug zurücknehmen</button>
-      <button id="prev">Stellung zurück</button>
-      <button id="next">Stellung vor</button>
-      <button id="live">Aktuelle Stellung</button>
+      <button id="undo">Zug zurück</button>
+      <button id="prev">&#9664; Zurück</button>
+      <button id="next">Vor &#9654;</button>
+      <button id="live">Live</button>
       <button id="flip">Brett drehen</button>
-      <button id="hint">Beste Züge zeigen</button>
+      <button id="hint">Beste Züge</button>
       <button id="new" class="primary">Neue Partie</button>
     </div>
   </section>
@@ -142,17 +297,19 @@ td+td{text-align:right;font-variant-numeric:tabular-nums}
 
     <div class="card">
       <h2>Beste Züge</h2>
-      <div id="hintOut">Auf "Beste Züge zeigen" klicken, um die Top-3-Züge der Engine zu sehen.</div>
+      <div id="hintOut">Auf "Beste Züge" klicken, um die Top-3-Züge der Engine zu sehen.</div>
     </div>
 
     <div class="card">
       <h2>Stellung exportieren</h2>
-      <label>FEN</label>
-      <input id="fenOut" readonly>
-      <div class="btns" style="margin:6px 0 12px"><button id="copyFen">FEN kopieren</button></div>
-      <label>PGN</label>
-      <textarea id="pgnOut" readonly></textarea>
-      <div class="btns" style="margin-top:6px"><button id="copyPgn">PGN kopieren</button></div>
+      <label>FEN
+        <input id="fenOut" readonly>
+      </label>
+      <div class="btns" style="margin:6px 0 12px;justify-content:flex-start"><button id="copyFen">FEN kopieren</button></div>
+      <label>PGN
+        <textarea id="pgnOut" readonly></textarea>
+      </label>
+      <div class="btns" style="margin-top:8px;justify-content:flex-start"><button id="copyPgn">PGN kopieren</button></div>
       <div id="toast"></div>
     </div>
   </aside>
@@ -165,36 +322,38 @@ td+td{text-align:right;font-variant-numeric:tabular-nums}
 const $ = id => document.getElementById(id);
 const FILES = 'abcdefgh';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const PIECE = {k:'\u265A', q:'\u265B', r:'\u265C', b:'\u265D', n:'\u265E', p:'\u265F'};
+const PIECE = {k:'\u265A\uFE0E', q:'\u265B\uFE0E', r:'\u265C\uFE0E', b:'\u265D\uFE0E', n:'\u265E\uFE0E', p:'\u265F\uFE0E'};
 const VAL = {p:100, n:320, b:330, r:500, q:900, k:0};
 const MATE = 100000;
+const MATE_ZONE = MATE - 500;   // Werte oberhalb davon sind Matt-Werte
+const MAX_CPL = 1000;           // CPL-Anzeige nach oben begrenzen
 const CATS = ['brilliant','great','best','excellent','good','inaccuracy','mistake','blunder'];
 const CAT_NAME = {brilliant:'Brilliant (!!)', great:'Great (!)', best:'Best', excellent:'Excellent',
   good:'Good', inaccuracy:'Inaccuracy (?)', mistake:'Mistake (??)', blunder:'Blunder (???)'};
 const CAT_SYM = {brilliant:'!!', great:'!', best:'', excellent:'', good:'', inaccuracy:'?', mistake:'??', blunder:'???'};
-// Suchtiefe und Zufallsrauschen (Centipawn) je Stufe
 const LEVELS = {
   1:{depth:1, noise:250}, 2:{depth:1, noise:90}, 3:{depth:2, noise:40},
   4:{depth:2, noise:0},   5:{depth:3, noise:0}
 };
-const HINT_TEXT = 'Auf "Beste Züge zeigen" klicken, um die Top-3-Züge der Engine zu sehen.';
+const HINT_TEXT = 'Auf "Beste Züge" klicken, um die Top-3-Züge der Engine zu sehen.';
+const READY = typeof Chess !== 'undefined';
 
 /* ==================== Zustand ==================== */
-let g = null;            // chess.js-Instanz
-let recs = [];           // je Zug: san, side, from, to, fen, ev, an, cap
+let g = null;
+let recs = [];
 let mode = 'bot', level = '4', humanColor = 'w', flip = false;
-let sel = null;          // ausgewähltes Feld
-let busy = false;        // Computer denkt nach
-let reviewIdx = null;    // Index in der Nachbetrachtung, sonst null
+let sel = null;
+let busy = false;
+let reviewIdx = null;
 let botTimer = null;
 
 /* ==================== Bewertung ==================== */
-const clamp = v => Math.max(-3000, Math.min(3000, v));
+// Nur Nicht-Matt-Werte begrenzen, Matt-Werte bleiben erhalten
+const clampScore = v => Math.abs(v) > MATE_ZONE ? v : Math.max(-3000, Math.min(3000, v));
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 const accFromCpl = c => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * c) - 3.1669));
 const fmtPawns = v => (v > 0 ? '+' : '') + (v / 100).toFixed(2);
 
-// Statische Bewertung in Centipawn, aus Sicht Weiß
 function evalPos(game){
   let s = 0;
   const bd = game.board();
@@ -205,12 +364,12 @@ function evalPos(game){
     const home = p.color === 'w' ? rank === 1 : rank === 8;
     let v = VAL[p.type];
     if (p.type === 'p') {
-      const adv = p.color === 'w' ? rank - 2 : 7 - rank;     // Vorrücken
+      const adv = p.color === 'w' ? rank - 2 : 7 - rank;
       v += centre + adv * 4;
     } else if (p.type === 'n' || p.type === 'b') {
-      v += centre * 1.5 + (home ? -8 : 8);                   // Entwicklung und Zentrum
+      v += centre * 1.5 + (home ? -8 : 8);
     } else if (p.type === 'k') {
-      if (home && (file === 6 || file === 2)) v += 25;       // Königssicherheit
+      if (home && (file === 6 || file === 2)) v += 25;
     }
     s += p.color === 'w' ? v : -v;
   }
@@ -219,8 +378,9 @@ function evalPos(game){
 
 function sortKey(m){ return m.captured ? VAL[m.captured] * 10 - VAL[m.piece] : 0; }
 
-// Negamax mit Alpha-Beta. Rückgabe aus Sicht der Seite am Zug.
+// Bewertung aus Sicht der Seite am Zug
 function search(depth, alpha, beta, ply){
+  if (g.insufficient_material()) return 0;             // Remis durch Material
   if (depth === 0) return (g.turn() === 'w' ? 1 : -1) * evalPos(g);
   const ms = g.moves({verbose:true});
   if (!ms.length) return g.in_check() ? -(MATE - ply) : 0;
@@ -228,7 +388,10 @@ function search(depth, alpha, beta, ply){
   let best = -Infinity;
   for (const m of ms) {
     g.move({from:m.from, to:m.to, promotion:m.promotion});
-    const v = -search(depth - 1, -beta, -alpha, ply + 1);
+    let v;
+    if (g.in_checkmate()) v = MATE - (ply + 1);       // Matt sofort erkennen
+    else if (g.game_over()) v = 0;                    // Remis (Regel, Patt, Wiederholung)
+    else v = -search(depth - 1, -beta, -alpha, ply + 1);
     g.undo();
     if (v > best) best = v;
     if (v > alpha) alpha = v;
@@ -237,29 +400,32 @@ function search(depth, alpha, beta, ply){
   return best;
 }
 
-// Alle legalen Züge der Seite am Zug mit Wert, absteigend sortiert
+// Bewertung eines Wurfs aus Sicht des ziehenden Spielers
+function scoreAfterMove(m, depth){
+  g.move({from:m.from, to:m.to, promotion:m.promotion});
+  let v;
+  if (g.in_checkmate()) v = MATE - 1;
+  else if (g.game_over()) v = 0;
+  else v = -search(depth - 1, -Infinity, Infinity, 1);
+  g.undo();
+  return v;
+}
+
 function rootScores(depth){
   const ms = g.moves({verbose:true}).sort((a, b) => sortKey(b) - sortKey(a));
-  const out = [];
-  for (const m of ms) {
-    g.move({from:m.from, to:m.to, promotion:m.promotion});
-    const v = -search(depth - 1, -Infinity, Infinity, 1);
-    g.undo();
-    out.push({m, v: clamp(v)});
-  }
+  const out = ms.map(m => ({m, v: clampScore(scoreAfterMove(m, depth))}));
   return out.sort((a, b) => b.v - a.v);
 }
 
-// Bewertung eines Zuges vor dem Ziehen (Centipawn Loss gegenüber bestem Zug)
 function analyzeMove(m){
   const list = rootScores(2);
   const best = list[0];
   const played = list.find(x => x.m.from === m.from && x.m.to === m.to &&
                                (x.m.promotion || '') === (m.promotion || '')) || best;
-  const cpl = Math.max(0, best.v - played.v);
+  const cpl = Math.min(MAX_CPL, Math.max(0, best.v - played.v));
   const gap = list.length > 1 ? best.v - list[1].v : 0;
   const isBest = played === best || cpl <= 5;
-  // Heuristik für Opfer: Figur (ab Springer) zieht auf ein Feld, das der Gegner schlagen kann
+  // "Sac": die gezogene Figur kann sofort geschlagen werden (haengt)
   let sac = false;
   if (!m.captured && m.piece !== 'p' && m.piece !== 'k') {
     g.move({from:m.from, to:m.to, promotion:m.promotion});
@@ -278,12 +444,12 @@ function analyzeMove(m){
   return {cat, cpl, bestSan: best.m.san, gap, sac};
 }
 
-// Bewertung aus Sicht Weiß, für Anzeige
 function fmtEval(v){
+  // v ist aus Sicht der Seite am Zug (vor dem Zug)
   const w = g.turn() === 'w' ? v : -v;
-  if (Math.abs(v) > MATE - 500) {
+  if (Math.abs(v) > MATE_ZONE) {
     const n = Math.ceil((MATE - Math.abs(v)) / 2);
-    return (w > 0 ? 'Weiß' : 'Schwarz') + ' setzt in ca. ' + n + ' Zügen matt';
+    return (w > 0 ? 'Weiß' : 'Schwarz') + ' setzt ' + (n === 1 ? 'in 1 Zug' : 'in ca. ' + n + ' Zügen') + ' matt';
   }
   return fmtPawns(w);
 }
@@ -297,10 +463,10 @@ function playMove(m, an){
   recs.push({san:done.san, side, from:m.from, to:m.to, fen:g.fen(),
              ev:evalPos(g), an, cap:m.captured || null});
   reviewIdx = null; sel = null;
+  $('hintOut').textContent = HINT_TEXT;          // veraltete Hinweise verwerfen
   renderAll();
 }
 
-// Zug des Spielers (Bot-Modus, lokal oder Analyse)
 function userMove(m){
   const an = mode === 'analyse' ? null : analyzeMove(m);
   playMove(m, an);
@@ -309,7 +475,7 @@ function userMove(m){
 
 function scheduleBot(){
   clearTimeout(botTimer);
-  if (g.game_over() || mode !== 'bot' || g.turn() === humanColor) { renderAll(); return; }
+  if (g.game_over() || mode !== 'bot' || g.turn() === humanColor) { busy = false; renderAll(); return; }
   busy = true; renderAll();
   botTimer = setTimeout(() => {
     const L = LEVELS[level];
@@ -330,7 +496,6 @@ function newGame(){
   if (mode === 'bot' && humanColor === 'b') scheduleBot();
 }
 
-// Im Bot-Modus bis zum eigenen Zug zurücknehmen (Bot-Antwort und eigener Zug)
 function undo(){
   if (busy || !recs.length) return;
   if (mode === 'bot' && !recs.some(r => r.side === humanColor)) return;
@@ -338,6 +503,7 @@ function undo(){
   do { g.undo(); recs.pop(); }
   while (mode === 'bot' && recs.length && g.turn() !== humanColor);
   sel = null; reviewIdx = null;
+  $('hintOut').textContent = HINT_TEXT;
   renderAll();
 }
 
@@ -351,17 +517,23 @@ function step(d){
 }
 
 function showHints(){
-  if (g.game_over() || reviewIdx !== null) return;
+  if (reviewIdx !== null) { $('hintOut').textContent = 'Im Rückblick nicht verfügbar. Zuerst "Live" wählen.'; return; }
+  if (g.game_over()) { $('hintOut').textContent = 'Die Partie ist beendet.'; return; }
+  if (busy) { $('hintOut').textContent = 'Der Computer denkt noch nach.'; return; }
+  if (!humanTurn()) { $('hintOut').textContent = 'Du bist gerade nicht am Zug.'; return; }
   const list = rootScores(2).slice(0, 3);
   $('hintOut').innerHTML = list.map((x, i) => (i + 1) + '. <b>' + x.m.san + '</b> ' + fmtEval(x.v)).join('<br>') +
     '<div class="note">Schätzung der internen Suche, keine offizielle Bewertung.</div>';
 }
 
+function closePromo(){ $('overlay').classList.remove('show'); }
+
 function onSquare(name){
-  if (busy || g.game_over()) return;
   if (reviewIdx !== null) { reviewIdx = null; sel = null; renderAll(); return; }
+  if (busy || g.game_over()) return;
   if (!humanTurn()) return;
-  if (sel && sel !== name) {
+  if (sel) {
+    if (sel === name) { sel = null; renderAll(); return; }   // erneuter Klick hebt Auswahl auf
     const cands = g.moves({square:sel, verbose:true}).filter(m => m.to === name);
     if (cands.length) {
       if (cands.length > 1 && cands[0].promotion) { askPromotion(cands); return; }
@@ -382,10 +554,12 @@ function askPromotion(cands){
     const m = cands.find(x => x.promotion === t);
     if (!m) continue;
     const btn = document.createElement('button');
-    btn.className = 'pc ' + color;
-    btn.textContent = PIECE[t];
+    const pc = document.createElement('span');
+    pc.className = 'pc ' + color;
+    pc.textContent = PIECE[t];
+    btn.appendChild(pc);
     btn.title = names[t];
-    btn.onclick = () => { $('overlay').classList.remove('show'); userMove(m); };
+    btn.onclick = () => { closePromo(); userMove(m); };
     box.appendChild(btn);
   }
   $('overlay').classList.add('show');
@@ -401,7 +575,7 @@ function coord(t, light, where){
   const s = document.createElement('span');
   s.className = 'coord ' + where;
   s.textContent = t;
-  s.style.color = light ? '#739552' : '#ebecd0';
+  s.style.color = light ? '#648246' : '#e6e8c8';
   return s;
 }
 
@@ -428,6 +602,7 @@ function renderBoard(){
     d.className = 'sq ' + (light ? 'light' : 'dark');
     d.onclick = () => onSquare(name);
     const ov = k => { const o = document.createElement('div'); o.className = 'ov ' + k; d.appendChild(o); };
+    ov('hover');
     if (last && (name === last.from || name === last.to)) ov('last');
     if (name === chk) ov('chk');
     if (sel === name && reviewIdx === null) ov('sel');
@@ -443,7 +618,7 @@ function renderBoard(){
       dot.className = tmap.get(name) === 'cap' ? 'ring' : 'dot';
       d.appendChild(dot);
     }
-    if (vc === 0) d.appendChild(coord(8 - r, light, 'l'));
+    if (vc === 0) d.appendChild(coord(String(8 - r), light, 'l'));
     if (vr === 7) d.appendChild(coord(FILES[c], light, 'b'));
     bd.appendChild(d);
   }
@@ -457,7 +632,7 @@ function renderStatus(){
   else if (g.insufficient_material()) t = 'Remis durch unzureichendes Material.';
   else if (g.in_draw()) t = 'Remis durch die 50-Züge-Regel.';
   else t = (g.turn() === 'w' ? 'Weiß' : 'Schwarz') + ' am Zug' + (g.in_check() ? ' (Schach)' : '') +
-           (busy ? ' - Computer denkt nach ...' : '');
+           (busy ? ' · denkt nach…' : '');
   $('status').textContent = t;
 }
 
@@ -466,7 +641,7 @@ function renderEval(){
   if (reviewIdx === null) ev = evalPos(g);
   else ev = reviewIdx >= 0 ? recs[reviewIdx].ev : evalPos(new Chess());
   $('evalfill').style.height = (100 / (1 + Math.exp(-ev / 400))).toFixed(1) + '%';
-  $('evalText').textContent = 'Stellung: ' + fmtPawns(ev) + ' (Weiß-Perspektive, interne Schätzung)';
+  $('evalText').textContent = 'Stellung: ' + fmtPawns(ev) + ' (Weiß)';
 }
 
 function renderMoves(){
@@ -492,22 +667,28 @@ function renderMoves(){
 
 function explain(a){
   switch (a.cat) {
-    case 'brilliant': return 'Ein Figurenopfer, das die interne Suche als klar beste Fortsetzung wertet. Die Einstufung ist eine heuristische Näherung.';
-    case 'great': return 'Der klar beste Zug. Die Alternativen sind deutlich schlechter.';
+    case 'brilliant': return 'Ein Figurenopfer, das die interne Suche als klar beste Fortsetzung wertet.';
+    case 'great': return 'Der klar beste Zug. Alternativen sind deutlich schlechter.';
     case 'best': return 'Der stärkste Zug laut interner Suche.';
     case 'excellent': return 'Praktisch gleichwertig mit dem besten Zug.';
     case 'good': return 'Kleiner Verlust, die Stellung bleibt gut.';
-    case 'inaccuracy': return 'Ungenau. Der Vorteil sinkt, ohne dass Material verloren geht. Besser wäre ' + a.bestSan + '.';
-    case 'mistake': return 'Fehler. Die Stellung verschlechtert sich deutlich. Besser wäre ' + a.bestSan + '.';
-    default: return 'Grober Fehler. Die Stellung kippt merklich. Besser wäre ' + a.bestSan + '.';
+    case 'inaccuracy': return 'Ungenau. Besser wäre ' + a.bestSan + '.';
+    case 'mistake': return 'Fehler. Besser wäre ' + a.bestSan + '.';
+    default: return 'Grober Fehler. Besser wäre ' + a.bestSan + '.';
   }
+}
+
+function badgeClass(cat){
+  if (cat === 'blunder' || cat === 'mistake') return 'badge bad';
+  if (cat === 'inaccuracy') return 'badge warn';
+  return 'badge';
 }
 
 function renderAnalysis(){
   let idx = reviewIdx;
   if (idx === null) {
     idx = recs.length - 1;
-    while (idx >= 0 && !recs[idx].an) idx--;   // letzter bewerteter Zug
+    while (idx >= 0 && !recs[idx].an) idx--;
   }
   const out = $('analysisOut');
   const r = idx >= 0 ? recs[idx] : null;
@@ -515,12 +696,10 @@ function renderAnalysis(){
   if (!r.an) { out.textContent = 'Dieser Zug wurde nicht bewertet.'; return; }
   const a = r.an;
   out.innerHTML =
-    '<div><b>' + CAT_NAME[a.cat] + '</b> - ' + r.san + '</div>' +
-    '<div>Centipawn Loss: <b>' + a.cpl + '</b></div>' +
-    '<div>Stellung nach dem Zug: ' + fmtPawns(r.ev) + ' (Weiß)</div>' +
-    '<div>Engine-Bester Zug: ' + a.bestSan + '</div>' +
-    '<div style="margin-top:6px">' + explain(a) + '</div>' +
-    '<div class="note">Schätzung der internen Engine, keine offizielle Bewertung.</div>';
+    '<div style="margin-bottom:6px"><span class="' + badgeClass(a.cat) + '">' + CAT_NAME[a.cat] + '</span><b>' + r.san + '</b></div>' +
+    '<div>CPL: <b>' + a.cpl + '</b> · Nach Zug: <b>' + fmtPawns(r.ev) + '</b></div>' +
+    '<div>Bester Zug: <b>' + a.bestSan + '</b></div>' +
+    '<div class="note">' + explain(a) + '</div>';
 }
 
 function renderStats(){
@@ -533,14 +712,15 @@ function renderStats(){
   for (const r of recs) if (r.cap) {
     if (r.side === ref) got += VAL[r.cap]; else lost += VAL[r.cap];
   }
+  const sfx = me ? '' : ' (Weiß)';
   const rows = [
-    ['Genauigkeit (bewertete Züge)', an.length ? avg(an.map(r => accFromCpl(r.an.cpl))).toFixed(1) + ' %' : '-'],
-    ['Durchschnittlicher CPL', an.length ? avg(an.map(r => r.an.cpl)).toFixed(0) : '-'],
+    ['Genauigkeit', an.length ? avg(an.map(r => accFromCpl(r.an.cpl))).toFixed(1) + ' %' : '-'],
+    ['Ø CPL', an.length ? avg(an.map(r => r.an.cpl)).toFixed(0) : '-'],
     ...CATS.map(c => [CAT_NAME[c], cnt[c]]),
-    ['Gespielte Züge', Math.ceil(recs.length / 2)],
-    ['Stellungsbewertung', fmtPawns(evalPos(g))],
-    ['Geschlagen (Bauern-Wert)', (got / 100).toFixed(1)],
-    ['Verloren (Bauern-Wert)', (lost / 100).toFixed(1)]
+    ['Züge', Math.ceil(recs.length / 2)],
+    ['Bewertung', fmtPawns(evalPos(g))],
+    ['Geschlagen' + sfx, (got / 100).toFixed(1)],
+    ['Verloren' + sfx, (lost / 100).toFixed(1)]
   ];
   $('stats').innerHTML = rows.map(([a, b]) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>').join('');
 }
@@ -554,14 +734,14 @@ function drawChart(){
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = '#43403c'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#3b3732'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
   if (!recs.length) return;
   const pts = [0, ...recs.map(r => r.ev)].map(v => Math.max(-500, Math.min(500, v)));
-  ctx.strokeStyle = '#86a666'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.strokeStyle = '#8ab160'; ctx.lineWidth = 2.2; ctx.beginPath();
   pts.forEach((v, i) => {
     const x = i * (W / Math.max(1, pts.length - 1));
-    const y = H / 2 - (v / 500) * (H / 2 - 4);
+    const y = H / 2 - (v / 500) * (H / 2 - 6);
     if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
   });
   ctx.stroke();
@@ -589,7 +769,7 @@ function renderSummary(){
     '<tr><td>Beste Züge</td><td>' + pick(['best', 'great', 'brilliant']) + '</td></tr>' +
     '<tr><td>Brilliant</td><td>' + pick(['brilliant']) + '</td></tr>' +
     '</table>' +
-    '<div style="margin:10px 0 4px;color:var(--muted)">Größte Fehler</div><div>' + worst + '</div>';
+    '<div class="note" style="margin-top:10px">Größte Fehler</div><div>' + worst + '</div>';
 }
 
 function renderPgn(){
@@ -611,7 +791,6 @@ function toast(msg){
 async function copyText(text, label){
   try { await navigator.clipboard.writeText(text); }
   catch (e) {
-    // Fallback für Browser ohne Clipboard-API
     const ta = document.createElement('textarea');
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand('copy'); ta.remove();
@@ -632,11 +811,11 @@ $('copyPgn').onclick = () => copyText(g.pgn(), 'PGN');
 $('mode').onchange = newGame;
 $('color').onchange = newGame;
 $('level').onchange = newGame;
-$('overlay').onclick = e => { if (e.target.id === 'overlay') $('overlay').classList.remove('show'); };
+$('overlay').onclick = e => { if (e.target.id === 'overlay') closePromo(); };
 window.addEventListener('resize', () => drawChart());
 
 /* ==================== Start ==================== */
-if (typeof Chess === 'undefined') {
+if (!READY) {
   $('banner').textContent = 'Die Regelbibliothek chess.js konnte nicht geladen werden. Bitte Internetverbindung prüfen und die Seite neu laden.';
   $('banner').style.display = 'block';
   $('status').textContent = 'Spiel nicht verfügbar.';
